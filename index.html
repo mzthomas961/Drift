@@ -89,7 +89,7 @@ input::placeholder{color:#6f9a97}
 #done{margin-top:24px;padding:20px;border-radius:18px;background:var(--sup);border:2px solid var(--line)}
 #done h3{font:600 clamp(24px,4vw,30px)/1.1 "Pixelify Sans",Inter,sans-serif;margin:0 0 6px}
 #done p{margin:6px 0}
-.sq{font-size:22px;letter-spacing:2px}
+.sq{white-space:pre-line;font:500 17px/1.6 Inter,sans-serif;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
 .sol{color:var(--soft)}
 .sol b{color:var(--ink);font-weight:600}
 #shareTxt{width:100%;min-height:90px;margin-top:10px;font:14px/1.4 Inter,sans-serif;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
@@ -99,7 +99,7 @@ input::placeholder{color:#6f9a97}
     <p id="dLine"></p>
     <p class="sq" id="dSq"></p>
     <p class="sol" id="dSol"></p>
-    <div class="tools"><button class="pri" id="share" type="button">Copy result</button><button id="again" type="button">Random puzzle</button></div>
+    <div class="tools"><button class="pri" id="share" type="button">Copy result</button><button id="nshare" type="button" hidden>Share</button><button id="again" type="button">Random puzzle</button></div>
     <textarea id="shareTxt" readonly hidden aria-label="Result text"></textarea>
   </section>
 
@@ -112,6 +112,7 @@ input::placeholder{color:#6f9a97}
     <h3>How it works</h3>
     <p>Each word has a position in a map of meaning built from GloVe word vectors. From any word, a hop to one of its 100 nearest neighbors costs 1, and a hop to one of its 500 nearest costs 2. Anything further gets rejected with its actual distance, so you learn where the currents run.</p>
     <p>The number on each hop is how close that word is to the target, out of about 12,000 words. Lower is closer. Par is the lowest possible score. Undo is free, and your score is the total cost of the route you land with.</p>
+    <p>In your shared result, each hop is colored by how close it got to the target: 🟨 within 50, 🟩 within 500, 🟦 within 2,500, ⬛ further. 🌊 is a rough-water hop and 🏝️ is landfall.</p>
   </section>
 </main>
 
@@ -242,20 +243,28 @@ function hint(){
   msg(`Try a ${w.length}-letter word starting with “${w[0]}”: it's ${w[0]}${'_'.repeat(w.length-1)}.`,'good');
 }
 function squares(){
-  return st.path.slice(1).map((w,j)=>{if(st.cost[j+1]===2)return '🌊';if(w===PZ[st.pi].t)return '⚑';const r=heat(IDX.get(w)).r;return r<=50?'🟨':r<=500?'🟩':r<=2500?'🟦':'⬛'}).join('');
+  const t=PZ[st.pi].t;
+  return '⚓'+st.path.slice(1).map((w,j)=>{if(w===t)return '🏝️';if(st.cost[j+1]===2)return '🌊';const r=heat(IDX.get(w)).r;return r<=50?'🟨':r<=500?'🟩':r<=2500?'🟦':'⬛'}).join('')+(st.won?'':'🫧');
+}
+function verdict(){
+  if(!st.won)return 'Lost at sea';
+  const d=score()-PZ[st.pi].par;
+  return d<=0?'Perfect crossing 🏆':d===1?'1 over par ⛵':d<=3?`${d} over par 🚣`:`${d} over par 🛟`;
 }
 function showDone(){
   const p=PZ[st.pi],over=st.won||st.gave;$('done').hidden=!over;if(!over)return;
   const hops=st.path.length-1,sc=score(),d=sc-p.par;
   $('dTitle').textContent=st.won?(d<=0?'Perfect crossing':d===1?'Made it, one over par':`Made it, ${d} over par`):'Here’s one way across';
   $('dLine').textContent=st.won?`Score ${sc} in ${hops} hop${hops===1?'':'s'}, par ${p.par}${st.hints?`, ${st.hints} hint${st.hints>1?'s':''}`:''}.`:`You were at “${st.path.at(-1)}” after ${hops} hop${hops===1?'':'s'}.`;
-  $('dSq').textContent=st.won?squares():'';
+  $('dSq').textContent=shareText();
   $('dSol').innerHTML='A best route: '+p.path.map(w=>`<b>${esc(w)}</b>`).join(' → ');
-  $('share').hidden=!st.won;$('shareTxt').hidden=true;
+  $('share').textContent='Copy result';$('nshare').hidden=!navigator.share;$('shareTxt').hidden=true;
 }
 function shareText(){
-  const p=PZ[st.pi];
-  return `${st.mode==='daily'?'Hopple #'+(st.day+1):'Hopple practice'} · ${score()}/${p.par}${st.hints?' · '+st.hints+'💡':''}\n${squares()}`;
+  const p=PZ[st.pi],hops=st.path.length-1;
+  const head=`${st.mode==='daily'?'Hopple #'+(st.day+1):'Hopple practice'} ⛵ ${p.s} → ${p.t}`;
+  const line=st.won?`Score ${score()} · Par ${p.par}${st.hints?' · 💡×'+st.hints:''}`:`Gave up after ${hops} hop${hops===1?'':'s'}`;
+  return `${head}\n${squares()}\n${line} · ${verdict()}\nhopple.xyz`;
 }
 
 $('undo').onclick=()=>{if(st.path.length>1&&!st.won){st.path.pop();st.cost.pop();render()}};
@@ -264,7 +273,9 @@ $('give').onclick=()=>{st.gave=true;render()};
 const rnd=()=>newGame('practice',Math.floor(Math.random()*PZ.length));
 $('rand').onclick=rnd;$('again').onclick=rnd;
 $('daily').onclick=()=>newGame('daily');
-$('share').onclick=async()=>{const t=shareText();try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch(e){const a=$('shareTxt');a.hidden=false;a.value=t;a.select()}};
+const fallback=t=>{const a=$('shareTxt');a.hidden=false;a.value=t;a.select()};
+$('share').onclick=async()=>{const t=shareText();try{await navigator.clipboard.writeText(t);$('share').textContent='Copied ✓';setTimeout(()=>{$('share').textContent='Copy result'},2000)}catch(e){fallback(t)}};
+$('nshare').onclick=async()=>{const t=shareText();try{await navigator.share({text:t})}catch(e){if(e.name!=='AbortError')fallback(t)}};
 
 async function boot(snap){
   try{
