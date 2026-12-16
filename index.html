@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift</title>
+<meta name="claude:search" content="Drift is a daily word-association puzzle where you sail from a start word to a target word by meaning. Each hop must be one of the 100 words closest in meaning to your last word, and you try to arrive in as few hops as par. It has an animated pixel-art night sea header with a sailboat and island, and buoys marking your route, and plays like a semantic word ladder in the spirit of Semantle or Chainle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#062a33;--deep:#041d24;--sup:#0d4250;--line:#1d6170;--ink:#eaf6f3;--soft:#9cc7c3;--foam:#8fe3d4;--acc:#ff7a59;--gold:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.w{font-family:"Pixelify Sans",Inter,system-ui,sans-serif;font-weight:600}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:var(--sup);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--foam)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#2a0c04}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:relative;overflow:hidden;height:clamp(180px,24vw,250px);background:#0b1030}
+header canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.head{position:absolute;inset:0;padding:clamp(14px,2.6vw,28px) max(5vw,16px)}
+.head h1{font-size:clamp(44px,8vw,72px);line-height:1;margin:0;color:#fff4e2;text-shadow:4px 4px 0 #05081c}
+</style>
+<header>
+  <canvas id="sea" aria-hidden="true"></canvas>
+  <div class="head"><h1>Drift</h1></div>
+</header>
+
+<style>
+main{max-width:720px;margin:0 auto;padding:clamp(16px,3vw,28px) max(4vw,16px) 48px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.bar h2{margin:0;font-size:clamp(24px,4.4vw,32px);line-height:1.1}
+.bar h2 b{color:var(--foam);font-weight:600}
+.bar h2 i{font-style:normal;color:var(--gold)}
+.meta{color:var(--soft);font-size:15px}
+.meta strong{color:var(--ink)}
+.lede{margin:0 0 18px;color:var(--soft);max-width:40em}
+#load{color:var(--soft);padding:24px 0}
+</style>
+<main>
+  <div class="bar">
+    <h2 id="goal">Today's crossing</h2>
+    <div class="meta" id="meta"></div>
+  </div>
+  <p class="lede">Sail from one word to another by meaning. Every hop has to be one of the 100 words closest to the last one.</p>
+  <div id="load">Loading words…</div>
+
+<style>
+ol{list-style:none;margin:0;padding:0;position:relative}
+ol::before{content:"";position:absolute;left:21px;top:26px;bottom:26px;border-left:3px dashed var(--line)}
+li{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0}
+.dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--sup);border:3px solid var(--line);font:600 14px Inter,sans-serif;color:var(--soft);z-index:1}
+li.start .dot{background:var(--foam);border-color:var(--foam);color:#04313a}
+li.end .dot{background:var(--gold);border-color:var(--gold);color:#3a2a00}
+li.hop .dot{background:#0b5868;border-color:var(--foam);color:var(--ink)}
+.w{font-size:clamp(22px,4.5vw,28px);line-height:1.1;overflow-wrap:anywhere}
+li.end .w{color:var(--gold)}
+.heat{display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:13px;color:var(--soft);white-space:nowrap}
+.heat span{display:block;width:clamp(70px,18vw,140px);height:8px;border-radius:8px;background:var(--deep);overflow:hidden}
+.heat span i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--foam),var(--gold))}
+li.next{padding:14px 0}
+form{display:flex;gap:8px;flex-wrap:wrap;grid-column:2/4}
+input{flex:1 1 180px;font:500 18px Inter,sans-serif;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--foam);background:var(--deep);color:var(--ink)}
+input::placeholder{color:#6f9a97}
+#msg{grid-column:2/4;min-height:22px;font-size:15px;color:var(--soft)}
+#msg.bad{color:#ffb4a1}
+#msg.good{color:var(--foam)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+</style>
+  <ol id="route"></ol>
+  <div class="tools" id="tools" hidden>
+    <button id="undo" type="button">Undo hop</button>
+    <button id="hint" type="button">Hint</button>
+    <button id="give" type="button">Show a route</button>
+    <button id="rand" type="button">Random puzzle</button>
+    <button id="daily" type="button" hidden>Back to today</button>
+  </div>
+
+<style>
+#done{margin-top:24px;padding:20px;border-radius:18px;background:var(--sup);border:2px solid var(--line)}
+#done h3{font:600 clamp(24px,4vw,30px)/1.1 "Pixelify Sans",Inter,sans-serif;margin:0 0 6px}
+#done p{margin:6px 0}
+.sq{font-size:22px;letter-spacing:2px}
+.sol{color:var(--soft)}
+.sol b{color:var(--ink);font-weight:600}
+#shareTxt{width:100%;min-height:90px;margin-top:10px;font:14px/1.4 Inter,sans-serif;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px}
+</style>
+  <section id="done" hidden>
+    <h3 id="dTitle"></h3>
+    <p id="dLine"></p>
+    <p class="sq" id="dSq"></p>
+    <p class="sol" id="dSol"></p>
+    <div class="tools"><button class="pri" id="share" type="button">Copy result</button><button id="again" type="button">Random puzzle</button></div>
+    <textarea id="shareTxt" readonly hidden aria-label="Result text"></textarea>
+  </section>
+
+<style>
+.how{margin-top:32px;border-top:2px solid var(--line);padding-top:18px;color:var(--soft);font-size:15px}
+.how h3{color:var(--ink);font:600 20px "Pixelify Sans",Inter,sans-serif;margin:0 0 6px}
+.how p{margin:6px 0}
+</style>
+  <section class="how">
+    <h3>How it works</h3>
+    <p>Each word has a position in a map of meaning built from GloVe word vectors. From any word, only its 100 nearest neighbors are in reach. A hop that's too far gets rejected with its actual distance, so you learn where the currents run.</p>
+    <p>The number on each hop is how close that word is to the target, out of about 12,000 words. Lower is closer. Par is the shortest possible route. Undo is free, and your score is the length of the route you land with.</p>
+  </section>
+</main>
+
+<script>
+{
+const cv=document.getElementById('sea'),cx=cv.getContext('2d');
+const hex=h=>{const n=parseInt(h.slice(1),16);return (255<<24|(n&255)<<16|(n>>8&255)<<8|n>>16)>>>0};
+const K=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,hex(v)]));
+const SKY=['#0b1030','#121a46','#1b2858','#26386b','#34507e'].map(hex);
+const SEA=['#1f7482','#155d6b','#0e4956','#093843','#062a33'].map(hex);
+const c=K({star:'#fff8e0',dim:'#8792c8',glow:'#2c3f78',moon:'#fff1c4',mshade:'#e6d39c',crater:'#d6c287',cloud:'#2a3b6e',cloud2:'#34497f',hz:'#4aa3ad',foam:'#8fe3d4',glint:'#4fa9b3',refl:'#fff1c4',refl2:'#c9c08f',sand:'#e2c48a',sand2:'#b8955c',trunk:'#8a5a34',trunk2:'#5e3b22',leaf:'#3fa66b',leaf2:'#2c7a4d',pole:'#e9d9bf',flag:'#ffd166',flag2:'#e0a92e'});
+const bp=K({m:'#e9d9bf',R:'#ff7a59',r:'#d9573a',S:'#fff4e2',s:'#d6c8ad',B:'#7a4a30',b:'#3a2418',w:'#ffffff'});
+const boat=['.........m..........','........Rm..........','.......RRmS.........','......RRRmSS........','.....RRRRmSSs.......','....RRRRRmSSSs......','...RRRRRRmSSSss.....','..rRRRRRRmSSSsss....','.rrrrrrrrmSSSssss...','.........m..........','BBBBBBBBBBBBBBBBBBBB','.bBBBwBBBBBBBBBBBBb.','..bbbbbbbbbbbbbbbb..'];
+const bay=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+let C=0,R=0,P=4,buf,img,stars=[],t=0;
+const set=(x,y,v)=>{x|=0;y|=0;if(x>=0&&y>=0&&x<C&&y<R)buf[y*C+x]=v};
+const grad=(arr,f,x,y)=>{f=Math.max(0,Math.min(.999,f))*(arr.length-1);const i=f|0;return (f-i)*16>bay[y&3][x&3]?arr[Math.min(i+1,arr.length-1)]:arr[i]};
+function lcg(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
+function size(){
+  const w=cv.parentElement.clientWidth,h=cv.parentElement.clientHeight;
+  P=w<640?3:4;C=Math.ceil(w/P);R=Math.ceil(h/P);
+  cv.width=C;cv.height=R;cv.style.width=C*P+'px';cv.style.height=R*P+'px';
+  img=cx.createImageData(C,R);buf=new Uint32Array(img.data.buffer);
+  const r=lcg(11);stars=Array.from({length:Math.round(C*R/70)},()=>[r()*C|0,r()*R*.6|0,r()]);
+  draw();
+}
+function draw(){
+  if(!img)return;
+  const hz=Math.round(R*.66);
+  for(let y=0;y<hz;y++)for(let x=0;x<C;x++)buf[y*C+x]=grad(SKY,y/hz,x,y);
+  for(const[x,y,k]of stars){if(y>=hz-2)continue;const tw=Math.sin(t*1.3+k*50)>.55;set(x,y,tw||k>.8?c.star:c.dim);if(k>.94&&tw){set(x-1,y,c.dim);set(x+1,y,c.dim);set(x,y-1,c.dim);set(x,y+1,c.dim)}}
+  for(const[cy,len,sp,off]of[[.2,26,.6,0],[.38,18,.35,.55],[.12,14,.45,.3]]){const y=Math.round(R*cy),x0=Math.round(((off*C+t*sp)%(C+len*2)))-len;for(let i=0;i<len;i++){set(x0+i,y,c.cloud);if(i>3&&i<len-4)set(x0+i,y-1,c.cloud2);if(i>7&&i<len-9)set(x0+i,y-2,c.cloud)}}
+  const mx=Math.round(C*.86),my=Math.round(R*.26),mr=Math.max(5,Math.round(R*.09));
+  for(let y=-mr-4;y<=mr+4;y++)for(let x=-mr-4;x<=mr+4;x++){const d=Math.hypot(x,y);if(d<=mr){const sh=x+y>mr*.6;set(mx+x,my+y,sh?c.mshade:c.moon)}else if(d<=mr+3&&((x+y)&1)&&my+y<hz)set(mx+x,my+y,c.glow)}
+  for(const[a,b]of[[-2,-1],[1,2],[-1,3],[2,-3],[3,1]])if(Math.hypot(a,b)<mr-1)set(mx+a,my+b,c.crater);
+  for(let y=hz;y<R;y++)for(let x=0;x<C;x++)buf[y*C+x]=grad(SEA,(y-hz)/(R-hz),x,y);
+  for(let x=0;x<C;x++)set(x,hz,c.hz);
+  for(let y=hz+2;y<R;y+=3)for(let x=0;x<C;x++){const v=Math.sin(x*.31+y*1.7+t*(1+(y%7)*.15))+Math.sin(x*.07-t*.5+y);if(v>1.55)set(x,y,c.foam);else if(v>1.2)set(x,y,c.glint)}
+  for(let y=hz+1;y<R;y++){const sp=1+((y-hz)*.25|0);for(let x=mx-sp;x<=mx+sp;x++)if(Math.sin(y*2.3+x*1.1+t*3)>.35)set(x,y,(y+x)&1?c.refl:c.refl2)}
+  const ix=Math.round(C*.42),iw=13;
+  for(let dx=-iw;dx<=iw;dx++){const h=Math.round(4*(1-(dx/iw)**2));for(let k=0;k<=h;k++)set(ix+dx,hz-k+1,(dx>2&&k<2)||k===0?c.sand2:c.sand)}
+  let tx=ix-3,ty=hz-3;for(let i=0;i<12;i++){tx=ix-3+Math.round(i*i/28);ty=hz-3-i;set(tx,ty,i&1?c.trunk2:c.trunk);set(tx+1,ty,c.trunk2)}
+  const sw=Math.sin(t*1.5)>0?1:0;
+  for(const[dir,drop]of[[1,1],[-1,1],[1,.4],[-1,.5]])for(let k=1;k<=7;k++){const yy=ty+Math.floor(k*k*drop/9)+(k>4?sw:0);set(tx+dir*k,yy,c.leaf);set(tx+dir*k,yy+1,c.leaf2)}
+  set(tx,ty-1,c.leaf);set(tx+1,ty-1,c.leaf);
+  const fx=ix+7;for(let k=1;k<=9;k++)set(fx,hz-k,c.pole);
+  for(let a=0;a<5;a++)for(let b=0;b<3;b++)set(fx+1+a,hz-9+b+((a>2&&sw)?1:0),b===2?c.flag2:c.flag);
+  const bx=Math.round(C*.68),by=hz-boat.length+3+(Math.sin(t*2)>0?0:1);
+  boat.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch!=='.')set(bx+i,by+j,bp[ch])}));
+  for(let k=0;k<16;k++)if((k+Math.floor(t*4))%3)set(bx-2-k,hz+3+(k>8?1:0),c.foam);
+  cx.putImageData(img,0,0);
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last=0;const loop=ts=>{if(ts-last>120){t=ts/1000;draw();last=ts}requestAnimationFrame(loop)};
+const ro=new ResizeObserver(size);ro.observe(cv.parentElement);
+if(!still)requestAnimationFrame(loop);
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let words,IDX,M,N,D,K,PZ,tdots,st;
+const T0=new Date(2026,11,16);
+const today=()=>{const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-T0)/864e5)};
+
+const dots=i=>{const o=new Float32Array(N),b=i*D;for(let j=0;j<N;j++){let s=0,a=j*D;for(let d=0;d<D;d++)s+=M[a+d]*M[b+d];o[j]=s}return o};
+const rankOf=(arr,self,j)=>{const v=arr[j];let c=0;for(let k=0;k<N;k++)if(k!==self&&arr[k]>v)c++;return c};
+const look=w=>{if(IDX.has(w))return IDX.get(w);for(const[a,b]of[['ies','y'],['es',''],['s','']])if(w.endsWith(a)&&IDX.has(w.slice(0,-a.length)+b))return IDX.get(w.slice(0,-a.length)+b);return -1};
+const save=()=>{if(st.mode!=='daily')return;try{localStorage.setItem('drift-'+st.day,JSON.stringify(st))}catch(e){}};
+
+function newGame(mode,pi,restore){
+  const day=today();
+  if(mode==='daily'){pi=((day%PZ.length)+PZ.length)%PZ.length;let s=null;try{s=JSON.parse(localStorage.getItem('drift-'+day))}catch(e){}if(s&&s.pi===pi)restore=s}
+  const p=PZ[pi];
+  st=restore||{mode,pi,day,path:[p.s],hints:0,won:false,gave:false};
+  tdots=dots(IDX.get(p.t));
+  render();
+}
+function heat(i){const t=IDX.get(PZ[st.pi].t);if(i===t)return {r:0,pct:100};const r=rankOf(tdots,t,i)+1;return {r,pct:Math.max(3,100*(1-Math.log(r)/Math.log(N)))}}
+function row(w,cls,label){
+  const h=heat(IDX.get(w));
+  const right=cls==='end'?'<div class="heat">target</div>':`<div class="heat">#${h.r.toLocaleString()} to target<span><i style="width:${h.pct.toFixed(0)}%"></i></span></div>`;
+  return `<li class="${cls}"><div class="dot">${label}</div><div class="w">${esc(w)}</div>${right}</li>`;
+}
+function render(){
+  const p=PZ[st.pi],over=st.won||st.gave;
+  $('goal').innerHTML=`<b>${esc(p.s)}</b> to <i>${esc(p.t)}</i>`;
+  const hops=st.path.length-1;
+  $('meta').innerHTML=(st.mode==='daily'?`Drift #${st.day+1} · `:'Practice · ')+`Par <strong>${p.par}</strong> · Hops <strong>${hops}</strong>`+(st.hints?` · Hints <strong>${st.hints}</strong>`:'');
+  let h=st.path.map((w,i)=>row(w,i===0?'start':(st.won&&i===st.path.length-1?'end':'hop'),i===0?'⚓':i)).join('');
+  if(!st.won){
+    h+=`<li class="next"><div class="dot">${over?'':hops+1}</div><form id="f">${over?'':`<input id="guess" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A word near “${esc(st.path.at(-1))}”" aria-label="Next word"><button class="pri" type="submit">Hop</button>`}</form><div id="msg" role="status"></div></li>`;
+    h+=row(p.t,'end','⚑');
+  }
+  $('route').innerHTML=h;
+  $('tools').hidden=false;
+  $('undo').disabled=hops===0||over;$('hint').disabled=over;$('give').disabled=over;
+  $('daily').hidden=st.mode==='daily';
+  const f=$('f');if(f){f.onsubmit=e=>{e.preventDefault();hop($('guess').value)};if(!over)$('guess').focus({preventScroll:true})}
+  showDone();save();
+}
+function msg(t,c){const m=$('msg');if(m){m.textContent=t;m.className=c||''}}
+function hop(raw){
+  const w=raw.trim().toLowerCase();if(!w)return;
+  const p=PZ[st.pi],cur=IDX.get(st.path.at(-1)),i=look(w);
+  if(i<0)return msg(`“${w}” isn't in the word list. Try a more common word.`,'bad');
+  const word=words[i];
+  if(st.path.includes(word))return msg(`You've already used “${word}”.`,'bad');
+  const r=rankOf(dots(cur),cur,i);
+  if(r>=K)return msg(`“${word}” is too far from “${words[cur]}”. It's #${(r+1).toLocaleString()} closest, and hops need the top ${K}.`,'bad');
+  st.path.push(word);
+  if(word===p.t)st.won=true;
+  render();
+  if(!st.won){const h=heat(i);msg(`#${r+1} closest to “${words[cur]}”. Now #${h.r.toLocaleString()} from the target.`,'good')}
+}
+function hint(){
+  const p=PZ[st.pi],cur=IDX.get(st.path.at(-1)),t=IDX.get(p.t),s=dots(cur);
+  const ord=Array.from({length:N},(_,j)=>j).filter(j=>j!==cur).sort((a,b)=>s[b]-s[a]).slice(0,K);
+  if(ord.includes(t)){st.hints++;render();return msg(`Land ho. “${p.t}” is already in reach.`,'good')}
+  const best=ord.filter(j=>!st.path.includes(words[j])).sort((a,b)=>tdots[b]-tdots[a])[0];
+  st.hints++;render();
+  const w=words[best];
+  msg(`Try a ${w.length}-letter word starting with “${w[0]}”: it's ${w[0]}${'_'.repeat(w.length-1)}.`,'good');
+}
+function squares(){
+  return st.path.slice(1).map(w=>{if(w===PZ[st.pi].t)return '⚑';const r=heat(IDX.get(w)).r;return r<=50?'🟨':r<=500?'🟩':r<=2500?'🟦':'⬛'}).join('');
+}
+function showDone(){
+  const p=PZ[st.pi],over=st.won||st.gave;$('done').hidden=!over;if(!over)return;
+  const hops=st.path.length-1,d=hops-p.par;
+  $('dTitle').textContent=st.won?(d<=0?'Perfect crossing':d===1?'Made it, one over par':`Made it, ${d} over par`):'Here’s one way across';
+  $('dLine').textContent=st.won?`${hops} hops, par ${p.par}${st.hints?`, ${st.hints} hint${st.hints>1?'s':''}`:''}.`:`You were at “${st.path.at(-1)}” after ${hops} hop${hops===1?'':'s'}.`;
+  $('dSq').textContent=st.won?squares():'';
+  $('dSol').innerHTML='A shortest route: '+p.path.map(w=>`<b>${esc(w)}</b>`).join(' → ');
+  $('share').hidden=!st.won;$('shareTxt').hidden=true;
+}
+function shareText(){
+  const p=PZ[st.pi],hops=st.path.length-1;
+  return `${st.mode==='daily'?'Drift #'+(st.day+1):'Drift practice'} · ${hops}/${p.par}${st.hints?' · '+st.hints+'💡':''}\n${squares()}`;
+}
+
+$('undo').onclick=()=>{if(st.path.length>1&&!st.won){st.path.pop();render()}};
+$('hint').onclick=hint;
+$('give').onclick=()=>{st.gave=true;render()};
+const rnd=()=>newGame('practice',Math.floor(Math.random()*PZ.length));
+$('rand').onclick=rnd;$('again').onclick=rnd;
+$('daily').onclick=()=>newGame('daily');
+$('share').onclick=async()=>{const t=shareText();try{await navigator.clipboard.writeText(t);$('share').textContent='Copied'}catch(e){const a=$('shareTxt');a.hidden=false;a.value=t;a.select()}};
+
+async function boot(snap){
+  try{
+    const r=await fetch('data.json');if(!r.ok)throw Error('data');const rd=r.body.getReader();const parts=[];let got=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent=`Loading words… ${(got/1048576).toFixed(1)} of about 1.7 MB`}
+    const d=JSON.parse(await new Blob(parts).text());
+    words=d.words;N=words.length;D=d.dim;K=d.K;PZ=d.puzzles;IDX=new Map(words.map((w,i)=>[w,i]));
+    const bin=atob(d.vec);M=new Float32Array(bin.length);
+    for(let i=0;i<bin.length;i++){const x=bin.charCodeAt(i);M[i]=x>127?x-256:x}
+    for(let i=0;i<N;i++){let s=0;for(let k=0;k<D;k++)s+=M[i*D+k]**2;s=Math.sqrt(s);for(let k=0;k<D;k++)M[i*D+k]/=s}
+    $('load').remove();
+    if(snap&&snap.path)newGame(snap.mode,snap.pi,snap);else newGame('daily');
+  }catch(e){$('load').textContent='Couldn’t load the word data. Try reloading the page.'}
+}
+window.claude?.hot?.snapshot?.(()=>st||{});
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
