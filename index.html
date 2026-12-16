@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drift</title>
-<meta name="claude:search" content="Drift is a daily word-association puzzle where you sail from a start word to a target word by meaning. Each hop must be one of the 100 words closest in meaning to your last word, and you try to arrive in as few hops as par. It has an animated pixel-art night sea header with a sailboat and island, and buoys marking your route, and plays like a semantic word ladder in the spirit of Semantle or Chainle.">
+<title>Hopple</title>
+<meta name="claude:search" content="Hopple is a daily word-association puzzle where you sail from a start word to a target word by meaning. Each hop must be one of the 100 words closest in meaning to your last word, and you try to arrive in as few hops as par. It has an animated pixel-art night sea header with a sailboat and island, and buoys marking your route, and plays like a semantic word ladder in the spirit of Semantle or Chainle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,7 @@ header canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edge
 </style>
 <header>
   <canvas id="sea" aria-hidden="true"></canvas>
-  <div class="head"><h1>Drift</h1></div>
+  <div class="head"><h1>Hopple</h1></div>
 </header>
 
 <style>
@@ -199,7 +199,7 @@ function render(){
   const p=PZ[st.pi],over=st.won||st.gave;
   $('goal').innerHTML=`<b>${esc(p.s)}</b> to <i>${esc(p.t)}</i>`;
   const hops=st.path.length-1;
-  $('meta').innerHTML=(st.mode==='daily'?`Drift #${st.day+1} · `:'Practice · ')+`Par <strong>${p.par}</strong> · Hops <strong>${hops}</strong>`+(st.hints?` · Hints <strong>${st.hints}</strong>`:'');
+  $('meta').innerHTML=(st.mode==='daily'?`Hopple #${st.day+1} · `:'Practice · ')+`Par <strong>${p.par}</strong> · Hops <strong>${hops}</strong>`+(st.hints?` · Hints <strong>${st.hints}</strong>`:'');
   let h=st.path.map((w,i)=>row(w,i===0?'start':(st.won&&i===st.path.length-1?'end':'hop'),i===0?'⚓':i)).join('');
   if(!st.won){
     h+=`<li class="next"><div class="dot">${over?'':hops+1}</div><form id="f">${over?'':`<input id="guess" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A word near “${esc(st.path.at(-1))}”" aria-label="Next word"><button class="pri" type="submit">Hop</button>`}</form><div id="msg" role="status"></div></li>`;
@@ -249,7 +249,7 @@ function showDone(){
 }
 function shareText(){
   const p=PZ[st.pi],hops=st.path.length-1;
-  return `${st.mode==='daily'?'Drift #'+(st.day+1):'Drift practice'} · ${hops}/${p.par}${st.hints?' · '+st.hints+'💡':''}\n${squares()}`;
+  return `${st.mode==='daily'?'Hopple #'+(st.day+1):'Hopple practice'} · ${hops}/${p.par}${st.hints?' · '+st.hints+'💡':''}\n${squares()}`;
 }
 
 $('undo').onclick=()=>{if(st.path.length>1&&!st.won){st.path.pop();render()}};

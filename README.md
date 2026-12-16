@@ -1,6 +1,6 @@
-# Drift
+# Hopple
 
-A daily word game. Sail from a start word to a target word by meaning. Every hop has to be one of the 100 words closest in meaning to your last word. Try to land in as few hops as par.
+A daily word game, coming to hopple.io. Sail from a start word to a target word by meaning. Every hop has to be one of the 100 words closest in meaning to your last word. Try to land in as few hops as par.
 
 Inspired by Krillion and Chainle.
 
