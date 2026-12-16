@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hopple</title>
-<meta name="claude:search" content="Hopple is a daily word-association puzzle where you sail from a start word to a target word by meaning. Each hop must be one of the 100 words closest in meaning to your last word, and you try to arrive in as few hops as par. It has an animated pixel-art night sea header with a sailboat and island, and buoys marking your route, and plays like a semantic word ladder in the spirit of Semantle or Chainle.">
+<meta name="claude:search" content="Hopple is a daily word-association puzzle where you sail from a start word to a target word by meaning. Hops to one of the 100 words closest in meaning cost 1 and hops up to the 500 closest cost 2, and you try to finish at or under par. It has an animated pixel-art night sea header with a sailboat and island, and buoys marking your route, and plays like a semantic word ladder in the spirit of Semantle or Chainle.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -49,7 +49,7 @@ main{max-width:720px;margin:0 auto;padding:clamp(16px,3vw,28px) max(4vw,16px) 48
     <h2 id="goal">Today's crossing</h2>
     <div class="meta" id="meta"></div>
   </div>
-  <p class="lede">Sail from one word to another by meaning. Every hop has to be one of the 100 words closest to the last one.</p>
+  <p class="lede">Sail from one word to another by meaning. Hopping to one of the 100 closest words costs 1. Reaching further, up to the 500 closest, costs 2. Lowest score wins.</p>
   <div id="load">Loading words…</div>
 
 <style>
@@ -62,6 +62,8 @@ li.end .dot{background:var(--gold);border-color:var(--gold);color:#3a2a00}
 li.hop .dot{background:#0b5868;border-color:var(--foam);color:var(--ink)}
 .w{font-size:clamp(22px,4.5vw,28px);line-height:1.1;overflow-wrap:anywhere}
 li.end .w{color:var(--gold)}
+.w small{display:block;font:500 13px Inter,sans-serif;color:var(--acc);margin-top:3px}
+li.rough .dot{border-color:var(--acc)}
 .heat{display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:13px;color:var(--soft);white-space:nowrap}
 .heat span{display:block;width:clamp(70px,18vw,140px);height:8px;border-radius:8px;background:var(--deep);overflow:hidden}
 .heat span i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--foam),var(--gold))}
@@ -108,8 +110,8 @@ input::placeholder{color:#6f9a97}
 </style>
   <section class="how">
     <h3>How it works</h3>
-    <p>Each word has a position in a map of meaning built from GloVe word vectors. From any word, only its 100 nearest neighbors are in reach. A hop that's too far gets rejected with its actual distance, so you learn where the currents run.</p>
-    <p>The number on each hop is how close that word is to the target, out of about 12,000 words. Lower is closer. Par is the shortest possible route. Undo is free, and your score is the length of the route you land with.</p>
+    <p>Each word has a position in a map of meaning built from GloVe word vectors. From any word, a hop to one of its 100 nearest neighbors costs 1, and a hop to one of its 500 nearest costs 2. Anything further gets rejected with its actual distance, so you learn where the currents run.</p>
+    <p>The number on each hop is how close that word is to the target, out of about 12,000 words. Lower is closer. Par is the lowest possible score. Undo is free, and your score is the total cost of the route you land with.</p>
   </section>
 </main>
 
@@ -172,7 +174,7 @@ if(!still)requestAnimationFrame(loop);
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let words,IDX,M,N,D,K,PZ,tdots,st;
+let words,IDX,M,N,D,K,K2,PZ,tdots,st;
 const T0=new Date(2026,11,16);
 const today=()=>{const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-T0)/864e5)};
 
@@ -185,22 +187,24 @@ function newGame(mode,pi,restore){
   const day=today();
   if(mode==='daily'){pi=((day%PZ.length)+PZ.length)%PZ.length;let s=null;try{s=JSON.parse(localStorage.getItem('drift-'+day))}catch(e){}if(s&&s.pi===pi)restore=s}
   const p=PZ[pi];
-  st=restore||{mode,pi,day,path:[p.s],hints:0,won:false,gave:false};
+  st=restore||{mode,pi,day,path:[p.s],cost:[0],hints:0,won:false,gave:false};
+  if(!st.cost)st.cost=st.path.map((_,i)=>i?1:0);
   tdots=dots(IDX.get(p.t));
   render();
 }
 function heat(i){const t=IDX.get(PZ[st.pi].t);if(i===t)return {r:0,pct:100};const r=rankOf(tdots,t,i)+1;return {r,pct:Math.max(3,100*(1-Math.log(r)/Math.log(N)))}}
-function row(w,cls,label){
-  const h=heat(IDX.get(w));
+const score=()=>st.cost.reduce((a,b)=>a+b,0);
+function row(w,cls,label,c){
+  const h=heat(IDX.get(w)),note=c===2?'<small>Rough water, cost 2</small>':'';
   const right=cls==='end'?'<div class="heat">target</div>':`<div class="heat">#${h.r.toLocaleString()} to target<span><i style="width:${h.pct.toFixed(0)}%"></i></span></div>`;
-  return `<li class="${cls}"><div class="dot">${label}</div><div class="w">${esc(w)}</div>${right}</li>`;
+  return `<li class="${cls}${c===2?' rough':''}"><div class="dot">${label}</div><div class="w">${esc(w)}${note}</div>${right}</li>`;
 }
 function render(){
   const p=PZ[st.pi],over=st.won||st.gave;
   $('goal').innerHTML=`<b>${esc(p.s)}</b> to <i>${esc(p.t)}</i>`;
   const hops=st.path.length-1;
-  $('meta').innerHTML=(st.mode==='daily'?`Hopple #${st.day+1} · `:'Practice · ')+`Par <strong>${p.par}</strong> · Hops <strong>${hops}</strong>`+(st.hints?` · Hints <strong>${st.hints}</strong>`:'');
-  let h=st.path.map((w,i)=>row(w,i===0?'start':(st.won&&i===st.path.length-1?'end':'hop'),i===0?'⚓':i)).join('');
+  $('meta').innerHTML=(st.mode==='daily'?`Hopple #${st.day+1} · `:'Practice · ')+`Par <strong>${p.par}</strong> · Score <strong>${score()}</strong>`+(st.hints?` · Hints <strong>${st.hints}</strong>`:'');
+  let h=st.path.map((w,i)=>row(w,i===0?'start':(st.won&&i===st.path.length-1?'end':'hop'),i===0?'⚓':i,st.cost[i])).join('');
   if(!st.won){
     h+=`<li class="next"><div class="dot">${over?'':hops+1}</div><form id="f">${over?'':`<input id="guess" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A word near “${esc(st.path.at(-1))}”" aria-label="Next word"><button class="pri" type="submit">Hop</button>`}</form><div id="msg" role="status"></div></li>`;
     h+=row(p.t,'end','⚑');
@@ -220,11 +224,12 @@ function hop(raw){
   const word=words[i];
   if(st.path.includes(word))return msg(`You've already used “${word}”.`,'bad');
   const r=rankOf(dots(cur),cur,i);
-  if(r>=K)return msg(`“${word}” is too far from “${words[cur]}”. It's #${(r+1).toLocaleString()} closest, and hops need the top ${K}.`,'bad');
-  st.path.push(word);
+  if(r>=K2)return msg(`“${word}” is too far from “${words[cur]}”. It's #${(r+1).toLocaleString()} closest, and hops can reach the top ${K2}.`,'bad');
+  const c=r<K?1:2;
+  st.path.push(word);st.cost.push(c);
   if(word===p.t)st.won=true;
   render();
-  if(!st.won){const h=heat(i);msg(`#${r+1} closest to “${words[cur]}”. Now #${h.r.toLocaleString()} from the target.`,'good')}
+  if(!st.won){const h=heat(i);msg(`#${r+1} closest to “${words[cur]}”${c===2?', rough water, that hop cost 2':''}. Now #${h.r.toLocaleString()} from the target.`,c===2?'':'good')}
 }
 function hint(){
   const p=PZ[st.pi],cur=IDX.get(st.path.at(-1)),t=IDX.get(p.t),s=dots(cur);
@@ -236,23 +241,23 @@ function hint(){
   msg(`Try a ${w.length}-letter word starting with “${w[0]}”: it's ${w[0]}${'_'.repeat(w.length-1)}.`,'good');
 }
 function squares(){
-  return st.path.slice(1).map(w=>{if(w===PZ[st.pi].t)return '⚑';const r=heat(IDX.get(w)).r;return r<=50?'🟨':r<=500?'🟩':r<=2500?'🟦':'⬛'}).join('');
+  return st.path.slice(1).map((w,j)=>{if(st.cost[j+1]===2)return '🌊';if(w===PZ[st.pi].t)return '⚑';const r=heat(IDX.get(w)).r;return r<=50?'🟨':r<=500?'🟩':r<=2500?'🟦':'⬛'}).join('');
 }
 function showDone(){
   const p=PZ[st.pi],over=st.won||st.gave;$('done').hidden=!over;if(!over)return;
-  const hops=st.path.length-1,d=hops-p.par;
+  const hops=st.path.length-1,sc=score(),d=sc-p.par;
   $('dTitle').textContent=st.won?(d<=0?'Perfect crossing':d===1?'Made it, one over par':`Made it, ${d} over par`):'Here’s one way across';
-  $('dLine').textContent=st.won?`${hops} hops, par ${p.par}${st.hints?`, ${st.hints} hint${st.hints>1?'s':''}`:''}.`:`You were at “${st.path.at(-1)}” after ${hops} hop${hops===1?'':'s'}.`;
+  $('dLine').textContent=st.won?`Score ${sc} in ${hops} hop${hops===1?'':'s'}, par ${p.par}${st.hints?`, ${st.hints} hint${st.hints>1?'s':''}`:''}.`:`You were at “${st.path.at(-1)}” after ${hops} hop${hops===1?'':'s'}.`;
   $('dSq').textContent=st.won?squares():'';
-  $('dSol').innerHTML='A shortest route: '+p.path.map(w=>`<b>${esc(w)}</b>`).join(' → ');
+  $('dSol').innerHTML='A best route: '+p.path.map(w=>`<b>${esc(w)}</b>`).join(' → ');
   $('share').hidden=!st.won;$('shareTxt').hidden=true;
 }
 function shareText(){
-  const p=PZ[st.pi],hops=st.path.length-1;
-  return `${st.mode==='daily'?'Hopple #'+(st.day+1):'Hopple practice'} · ${hops}/${p.par}${st.hints?' · '+st.hints+'💡':''}\n${squares()}`;
+  const p=PZ[st.pi];
+  return `${st.mode==='daily'?'Hopple #'+(st.day+1):'Hopple practice'} · ${score()}/${p.par}${st.hints?' · '+st.hints+'💡':''}\n${squares()}`;
 }
 
-$('undo').onclick=()=>{if(st.path.length>1&&!st.won){st.path.pop();render()}};
+$('undo').onclick=()=>{if(st.path.length>1&&!st.won){st.path.pop();st.cost.pop();render()}};
 $('hint').onclick=hint;
 $('give').onclick=()=>{st.gave=true;render()};
 const rnd=()=>newGame('practice',Math.floor(Math.random()*PZ.length));
@@ -265,7 +270,7 @@ async function boot(snap){
     const r=await fetch('data.json');if(!r.ok)throw Error('data');const rd=r.body.getReader();const parts=[];let got=0;
     for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent=`Loading words… ${(got/1048576).toFixed(1)} of about 1.7 MB`}
     const d=JSON.parse(await new Blob(parts).text());
-    words=d.words;N=words.length;D=d.dim;K=d.K;PZ=d.puzzles;IDX=new Map(words.map((w,i)=>[w,i]));
+    words=d.words;N=words.length;D=d.dim;K=d.K;K2=d.K2||500;PZ=d.puzzles;IDX=new Map(words.map((w,i)=>[w,i]));
     const bin=atob(d.vec);M=new Float32Array(bin.length);
     for(let i=0;i<bin.length;i++){const x=bin.charCodeAt(i);M[i]=x>127?x-256:x}
     for(let i=0;i<N;i++){let s=0;for(let k=0;k<D;k++)s+=M[i*D+k]**2;s=Math.sqrt(s);for(let k=0;k<D;k++)M[i*D+k]/=s}

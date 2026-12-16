@@ -1,3 +1,4 @@
 gensim
 wordfreq
 numpy
+scipy
