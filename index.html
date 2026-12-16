@@ -175,8 +175,9 @@ if(!still)requestAnimationFrame(loop);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let words,IDX,M,N,D,K,K2,PZ,tdots,st;
-const T0=new Date(2026,11,16);
-const today=()=>{const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-T0)/864e5)};
+// Puzzle day rolls over at midnight US Eastern (America/New_York, so EDT in summer). #1 = 2026-12-16.
+const fmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'numeric',day:'numeric'});
+const today=()=>{const p=Object.fromEntries(fmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return Math.round((Date.UTC(+p.year,+p.month-1,+p.day)-Date.UTC(2026,11,16))/864e5)};
 
 const dots=i=>{const o=new Float32Array(N),b=i*D;for(let j=0;j<N;j++){let s=0,a=j*D;for(let d=0;d<D;d++)s+=M[a+d]*M[b+d];o[j]=s}return o};
 const rankOf=(arr,self,j)=>{const v=arr[j];let c=0;for(let k=0;k<N;k++)if(k!==self&&arr[k]>v)c++;return c};

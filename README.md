@@ -9,7 +9,7 @@ Inspired by Krillion and Chainle.
 - Every word is a GloVe vector (`glove-wiki-gigaword-100`), quantized to int8.
 - A hop from word A to word B costs 1 if B is among A's 100 nearest neighbors (cosine similarity, out of the 11,833-word list), 2 if it's within the 500 nearest, and isn't allowed beyond that.
 - Each hop shows its rank relative to the target (lower is closer).
-- Puzzles are precomputed: start/target pairs from a hand-picked noun list, picked as 4 to 5 hops apart under the 100-neighbor rule, then re-scored with the soft costs. Each stores par (lowest possible score) and a best route. The daily puzzle is picked by date, starting at #1 on 2026-12-16.
+- Puzzles are precomputed: start/target pairs from a hand-picked noun list, picked as 4 to 5 hops apart under the 100-neighbor rule, then re-scored with the soft costs. Each stores par (lowest possible score) and a best route. The daily puzzle is picked by date and rolls over at midnight US Eastern (America/New_York) for everyone, starting at #1 on 2026-12-16.
 - Everything runs client side. No backend.
 
 ## Files
